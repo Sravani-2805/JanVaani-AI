@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JanVaani AI | Voice complaints, routed to the right office</title>
+<meta name="description" content="Speak a civic complaint in your language. JanVaani transcribes it, finds the right department and drafts the letter.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B1F3A'/%3E%3Cpath d='M9 13v6M14 9v14M19 12v8M24 14v4' stroke='%234EA8DE' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="bar">
+  <div class="bar-in">
+    <a class="logo" href="#speak" aria-label="JanVaani home">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#4EA8DE"/><path d="M9 13v6M14 9v14M19 12v8M24 14v4" stroke="#0B1F3A" stroke-width="2.6" stroke-linecap="round"/></svg>
+      <span>JanVaani</span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#speak" data-view="speak">Speak</a>
+      <a href="#track" data-view="track">Track</a>
+      <a href="#insights" data-view="insights">Insights</a>
+    </nav>
+    <div class="sys" id="sys" aria-label="System status">
+      <span class="dot" data-k="whisper" title="Whisper speech-to-text"><i></i>Whisper</span>
+      <span class="dot" data-k="classifier" title="Intent classifier"><i></i>BERT</span>
+      <span class="dot" data-k="ollama" title="Ollama local LLM"><i></i>Ollama</span>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<!-- ============ SPEAK ============ -->
+<section class="view" id="view-speak">
+  <div class="stage">
+    <div class="stage-in">
+      <div class="stage-left">
+        <h1>Say it in your own language. It reaches the right office.</h1>
+        <p class="lead">Record your complaint or type it. JanVaani writes it down, finds the department, and drafts the letter for you.</p>
+
+        <div class="langs" role="radiogroup" aria-label="Spoken language" id="langs">
+          <button role="radio" aria-checked="true" data-lang="">Auto</button>
+          <button role="radio" aria-checked="false" data-lang="en">English</button>
+          <button role="radio" aria-checked="false" data-lang="hi">हिन्दी</button>
+          <button role="radio" aria-checked="false" data-lang="te">తెలుగు</button>
+          <button role="radio" aria-checked="false" data-lang="ta">தமிழ்</button>
+          <button role="radio" aria-checked="false" data-lang="kn">ಕನ್ನಡ</button>
+          <button role="radio" aria-checked="false" data-lang="mr">मराठी</button>
+          <button role="radio" aria-checked="false" data-lang="bn">বাংলা</button>
+        </div>
+
+        <div class="mic-wrap">
+          <canvas id="wave" width="300" height="300" aria-hidden="true"></canvas>
+          <button class="mic" id="mic" aria-pressed="false" aria-label="Start recording">
+            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
+        </div>
+        <p class="mic-state" id="micState" role="status" aria-live="polite">Tap the microphone and speak</p>
+      </div>
+
+      <div class="stage-right">
+        <label class="field-label" for="text">Your complaint</label>
+        <textarea id="text" rows="5" placeholder="Your words appear here. You can also type or edit them."></textarea>
+        <p class="note" id="engNote" hidden></p>
+
+        <div class="samples" aria-label="Sample complaints">
+          <span>Try one</span>
+          <button class="chip" data-s="The street light on Main Road has been off for a week">Street light off for a week</button>
+          <button class="chip" data-s="No water supply in our colony since Monday">No water since Monday</button>
+          <button class="chip" data-s="Big pothole near the school gate">Pothole near school</button>
+          <button class="chip" data-s="Garbage has not been collected in our lane for ten days">Garbage not collected</button>
+          <button class="chip" data-s="There is an open manhole near the bus stand and children walk there">Open manhole</button>
+        </div>
+
+        <div class="route-live" id="live" aria-live="polite">
+          <div class="route-head">
+            <span class="route-title">Likely department</span>
+            <span class="route-dept" id="liveDept">Waiting for your complaint</span>
+          </div>
+          <div class="bars" id="liveBars"></div>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" id="submit" disabled>Register complaint</button>
+          <button class="btn ghost" id="clear" type="button">Clear</button>
+        </div>
+        <p class="err" id="err" role="alert" hidden></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="result-wrap" id="resultWrap" hidden>
+    <div class="route-anim" aria-hidden="true">
+      <svg viewBox="0 0 840 90" preserveAspectRatio="xMidYMid meet" id="routeSvg">
+        <path id="routePath" d="M100 45 H420 H740" fill="none" stroke="#C5D2E3" stroke-width="3" stroke-linecap="round"/>
+        <path id="routeFill" d="M100 45 H420 H740" fill="none" stroke="#1E4E8C" stroke-width="3" stroke-linecap="round" stroke-dasharray="640" stroke-dashoffset="640"/>
+        <g class="rn" id="n1"><circle cx="100" cy="45" r="14"/><text x="100" y="82" text-anchor="middle">You</text></g>
+        <g class="rn" id="n2"><circle cx="420" cy="45" r="14"/><text x="420" y="82" text-anchor="middle" id="n2t">Intent</text></g>
+        <g class="rn" id="n3"><circle cx="740" cy="45" r="14"/><text x="740" y="82" text-anchor="middle" id="n3t">Department</text></g>
+      </svg>
+    </div>
+
+    <div class="result">
+      <article class="slip" id="slip" aria-live="polite">
+        <div class="slip-top">
+          <div class="slip-ico" id="slipIco"></div>
+          <div>
+            <div class="slip-ref" id="slipRef"></div>
+            <div class="slip-dept" id="slipDept"></div>
+          </div>
+          <span class="pill" id="slipPri"></span>
+        </div>
+        <p class="slip-sum" id="slipSum"></p>
+        <dl class="facts">
+          <div><dt>Location</dt><dd id="slipLoc"></dd></div>
+          <div><dt>Target response</dt><dd id="slipSla"></dd></div>
+          <div><dt>Confidence</dt><dd id="slipConf"></dd></div>
+          <div><dt>Language</dt><dd id="slipLang"></dd></div>
+        </dl>
+        <ol class="steps" id="steps"></ol>
+        <p class="foot" id="slipFoot"></p>
+      </article>
+
+      <article class="letter">
+        <div class="letter-head">
+          <h2>Letter to the department</h2>
+          <div class="letter-actions">
+            <button class="btn small" id="copy">Copy</button>
+            <button class="btn small" id="dl">Download</button>
+            <button class="btn small" id="print">Print</button>
+          </div>
+        </div>
+        <pre id="letterBody"></pre>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TRACK ============ -->
+<section class="view page" id="view-track" hidden>
+  <div class="page-in">
+    <div class="page-head">
+      <h2>Track complaints</h2>
+      <p>Every registered complaint, with its department and status. Officers can update the status from here.</p>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Filter by status"></div>
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr><th>Reference</th><th>Complaint</th><th>Department</th><th>Priority</th><th>Status</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden>No complaints yet. Record one on the Speak page and it will appear here.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ INSIGHTS ============ -->
+<section class="view page" id="view-insights" hidden>
+  <div class="page-in">
+    <div class="page-head">
+      <h2>Insights</h2>
+      <p>What citizens are reporting, and how quickly it is being handled.</p>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="two">
+      <div class="panel"><h3>Complaints by department</h3><div id="byCat" class="hbars"></div></div>
+      <div class="panel">
+        <h3>Priority</h3><div id="byPri"></div>
+        <h3 class="gap">Languages spoken</h3><div id="byLang" class="langlist"></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot-bar">
+  <span>JanVaani AI · Whisper speech-to-text, BERT intent routing, Ollama drafting. Runs on your own machine.</span>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Speech-to-text and BERT (install these for the full system)
+faster-whisper>=1.0
+transformers>=4.41
+torch>=2.0
+numpy>=1.24
+accelerate>=0.30
